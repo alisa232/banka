@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Банка Инвестиции — Акции и Облигации</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+    <!-- Шапка -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center font-bold text-slate-950 text-lg">Б</div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">Банка Инвестиции</h1>
+                    <p class="text-xs text-slate-400">Брокерский счёт • Акции и Облигации</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="tickMarket()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium transition cursor-pointer">
+                    📈 Обновить торги
+                </button>
+                <button onclick="openDepositModal()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium transition cursor-pointer">
+                    + Пополнить счёт
+                </button>
+                <button onclick="activateSberMod()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition cursor-pointer">
+                    👑 99% Сбера
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+                <!-- VIP-баннер владельца Сбера -->
+        <div id="sberOwnerBanner" class="hidden rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-amber-500/20 border border-amber-400/50 p-4 flex items-center justify-between gap-4 shadow-lg">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl">👑</span>
+                <div>
+                    <div class="text-amber-300 font-bold text-base">Статус: Мажоритарный акционер</div>
+                    <div class="text-sm text-slate-200">Вы владеете <strong>99% акций Сбербанка</strong>. Совет директоров ждёт ваших указаний.</div>
+                </div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider">VIP 99%</span>
+        </div>
+
+
+        <!-- Уведомления -->
+        <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-xl text-sm font-medium"></div>
+
+        <!-- Карточки баланса -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <div class="text-xs text-slate-400 uppercase tracking-wider">Общий капитал</div>
+                <div id="totalCapital" class="text-3xl font-bold mt-1 text-white">0 ₽</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <div class="text-xs text-slate-400 uppercase tracking-wider">Свободные средства</div>
+                <div id="balance" class="text-3xl font-bold mt-1 text-emerald-400">0 ₽</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <div class="text-xs text-slate-400 uppercase tracking-wider">В ценных бумагах</div>
+                <div id="portfolioValue" class="text-3xl font-bold mt-1 text-indigo-400">0 ₽</div>
+            </div>
+        </section>
+
+        <!-- Рынок + График и покупка -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Список бумаг -->
+            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h2 class="text-lg font-semibold">Рынок ценных бумаг</h2>
+                    <div class="flex bg-slate-800 p-1 rounded-lg text-xs">
+                        <button onclick="setFilter('all')" id="tab-all" class="px-3 py-1.5 rounded-md bg-slate-700 text-white font-medium cursor-pointer">Все</button>
+                        <button onclick="setFilter('stock')" id="tab-stock" class="px-3 py-1.5 rounded-md text-slate-400 hover:text-white cursor-pointer">Акции</button>
+                        <button onclick="setFilter('bond')" id="tab-bond" class="px-3 py-1.5 rounded-md text-slate-400 hover:text-white cursor-pointer">Облигации</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-slate-400 border-b border-slate-800">
+                            <tr>
+                                <th class="pb-3">Бумага</th>
+                                <th class="pb-3">Тип / Детали</th>
+                                <th class="pb-3 text-right">Цена</th>
+                                <th class="pb-3 text-right">Изм.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assetsTable" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Карточка выбранной бумаги + торговля -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <span id="selectedBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium">Акция</span>
+                            <h3 id="selectedName" class="text-xl font-bold mt-1">—</h3>
+                            <p id="selectedTicker" class="text-xs text-slate-400">—</p>
+                        </div>
+                        <div class="text-right">
+                            <div id="selectedPrice" class="text-2xl font-bold">0 ₽</div>
+                            <div id="selectedChange" class="text-xs font-medium">0%</div>
+                        </div>
+                    </div>
+
+                    <div id="bondInfo" class="hidden mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 flex justify-between">
+                        <span>Купон: <strong id="bondCoupon"></strong></span>
+                        <span>Погашение: <strong id="bondMaturity"></strong></span>
+                    </div>
+
+                    <div class="mt-4 h-44">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between text-xs text-slate-400">
+                        <span>Количество (шт.)</span>
+                        <span>Итого: <strong id="tradeTotal" class="text-white">0 ₽</strong></span>
+                    </div>
+                    <input type="number" id="tradeQty" value="1" min="1" oninput="updateTradeTotal()"
+                           class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="executeTrade('buy')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm transition cursor-pointer">
+                            Купить
+                        </button>
+                        <button onclick="executeTrade('sell')" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 font-semibold text-sm transition cursor-pointer">
+                            Продать
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Портфель + Распределение + История -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Портфель -->
+            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <h2 class="text-lg font-semibold mb-4">Мой портфель</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-slate-400 border-b border-slate-800">
+                            <tr>
+                                <th class="pb-3">Бумага</th>
+                                <th class="pb-3 text-right">Кол-во</th>
+                                <th class="pb-3 text-right">Средняя</th>
+                                <th class="pb-3 text-right">Текущая</th>
+                                <th class="pb-3 text-right">Стоимость</th>
+                                <th class="pb-3 text-right">Прибыль</th>
+                            </tr>
+                        </thead>
+                        <tbody id="portfolioTable" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Бублик распределения -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col items-center justify-center">
+                <h2 class="text-lg font-semibold mb-3 self-start">Структура капитала</h2>
+                <div class="w-52 h-52">
+                    <canvas id="allocationChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- История операций -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h2 class="text-lg font-semibold mb-4">История операций</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-slate-400 border-b border-slate-800">
+                        <tr>
+                            <th class="pb-2">Время</th>
+                            <th class="pb-2">Операция</th>
+                            <th class="pb-2">Тикер</th>
+                            <th class="pb-2 text-right">Кол-во</th>
+                            <th class="pb-2 text-right">Цена</th>
+                            <th class="pb-2 text-right">Сумма</th>
+                        </tr>
+                    </thead>
+                    <tbody id="txTable" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Модалка пополнения -->
+    <div id="depositModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4">
+            <h3 class="text-lg font-bold">Пополнить брокерский счёт</h3>
+            <input type="number" id="depositAmount" value="50000" min="1"
+                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-500">
+            <div class="flex gap-3">
+                <button onclick="closeDepositModal()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm cursor-pointer">Отмена</button>
+                <button onclick="submitDeposit()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold cursor-pointer">Пополнить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let state = null;
+        let currentFilter = 'all';
+        let selectedAssetId = null;
+        let priceChart = null;
+        let allocationChart = null;
+
+        const fmt = (n) => Number(n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
+
+        function showToast(msg, isError = false) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = `fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-xl text-sm font-medium ${
+                isError ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+            }`;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 3000);
+        }
+
+        async function loadState() {
+            const res = await fetch('/api/state');
+            state = await res.json();
+            if (!selectedAssetId && state.assets.length > 0) {
+                selectedAssetId = state.assets[0].id;
+            }
+            renderAll();
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            ['all', 'stock', 'bond'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = t === filter
+                    ? 'px-3 py-1.5 rounded-md bg-slate-700 text-white font-medium cursor-pointer'
+                    : 'px-3 py-1.5 rounded-md text-slate-400 hover:text-white cursor-pointer';
+            });
+            renderAssets();
+        }
+
+        function selectAsset(id) {
+            selectedAssetId = id;
+            renderAssets();
+            renderSelectedAsset();
+        }
+
+        function renderAll() {
+            document.getElementById('totalCapital').textContent = fmt(state.total_capital);
+            document.getElementById('balance').textContent = fmt(state.balance);
+            document.getElementById('portfolioValue').textContent = fmt(state.portfolio_value);
+
+            // Проверка на 99% Сбера
+            const sberPos = state.portfolio.find(p => p.ticker === 'SBER');
+            const banner = document.getElementById('sberOwnerBanner');
+            if (sberPos && sberPos.quantity >= 21371000000) {
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            renderAssets();
+            renderSelectedAsset();
+            renderPortfolio();
+            renderTransactions();
+            renderAllocationChart();
+        }
+
+
+
+        function renderAssets() {
+            const tbody = document.getElementById('assetsTable');
+            const filtered = state.assets.filter(a => currentFilter === 'all' || a.asset_type === currentFilter);
+
+            tbody.innerHTML = filtered.map(a => {
+                const isSelected = a.id === selectedAssetId;
+                const chgColor = a.change_pct >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                const sign = a.change_pct >= 0 ? '+' : '';
+                const badge = a.asset_type === 'stock'
+                    ? `<span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">Акция</span>`
+                    : `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Облигация • ${a.coupon_yield}%</span>`;
+
+                return `
+                    <tr onclick="selectAsset(${a.id})" class="cursor-pointer transition ${isSelected ? 'bg-slate-800/80' : 'hover:bg-slate-800/40'}">
+                        <td class="py-3 pr-2">
+                            <div class="font-semibold text-white">${a.name}</div>
+                            <div class="text-xs text-slate-400">${a.ticker}</div>
+                        </td>
+                        <td class="py-3">${badge}</td>
+                        <td class="py-3 text-right font-medium text-white">${fmt(a.price)}</td>
+                        <td class="py-3 text-right font-medium ${chgColor}">${sign}${a.change_pct}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderSelectedAsset() {
+            const asset = state.assets.find(a => a.id === selectedAssetId);
+            if (!asset) return;
+
+            document.getElementById('selectedName').textContent = asset.name;
+            document.getElementById('selectedTicker').textContent = asset.ticker;
+            document.getElementById('selectedPrice').textContent = fmt(asset.price);
+
+            const chgEl = document.getElementById('selectedChange');
+            chgEl.textContent = (asset.change_pct >= 0 ? '+' : '') + asset.change_pct + '%';
+            chgEl.className = `text-xs font-medium ${asset.change_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            const badge = document.getElementById('selectedBadge');
+            const bondInfo = document.getElementById('bondInfo');
+            if (asset.asset_type === 'bond') {
+                badge.textContent = 'Облигация';
+                badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium';
+                bondInfo.classList.remove('hidden');
+                document.getElementById('bondCoupon').textContent = asset.coupon_yield + '% годовых';
+                document.getElementById('bondMaturity').textContent = asset.maturity_date;
+            } else {
+                badge.textContent = 'Акция';
+                badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium';
+                bondInfo.classList.add('hidden');
+            }
+
+            updateTradeTotal();
+
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            if (priceChart) priceChart.destroy();
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: asset.history.map((_, i) => i + 1),
+                    datasets: [{
+                        data: asset.history,
+                        borderColor: asset.change_pct >= 0 ? '#10b981' : '#f43f5e',
+                        backgroundColor: asset.change_pct >= 0 ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.12)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#1e293b' } }
+                    }
+                }
+            });
+        }
+
+        function updateTradeTotal() {
+            const asset = state?.assets.find(a => a.id === selectedAssetId);
+            const qty = parseInt(document.getElementById('tradeQty').value) || 0;
+            document.getElementById('tradeTotal').textContent = asset ? fmt(asset.price * qty) : '0 ₽';
+        }
+
+        function renderPortfolio() {
+            const tbody = document.getElementById('portfolioTable');
+            if (state.portfolio.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500">Портфель пуст. Купи акции или облигации выше.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = state.portfolio.map(p => {
+                const pColor = p.profit >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                const sign = p.profit >= 0 ? '+' : '';
+                return `
+                    <tr onclick="selectAsset(${p.asset_id})" class="cursor-pointer hover:bg-slate-800/40">
+                        <td class="py-3">
+                            <div class="font-semibold text-white">${p.name}</div>
+                            <div class="text-xs text-slate-400">${p.ticker}</div>
+                        </td>
+                        <td class="py-3 text-right">${p.quantity}</td>
+                        <td class="py-3 text-right text-slate-400">${fmt(p.avg_price)}</td>
+                        <td class="py-3 text-right">${fmt(p.current_price)}</td>
+                        <td class="py-3 text-right font-semibold">${fmt(p.current_total)}</td>
+                        <td class="py-3 text-right font-medium ${pColor}">${sign}${fmt(p.profit)} (${sign}${p.profit_pct}%)</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderAllocationChart() {
+            let stocksSum = 0, bondsSum = 0;
+            state.portfolio.forEach(p => {
+                if (p.asset_type === 'stock') stocksSum += p.current_total;
+                else bondsSum += p.current_total;
+            });
+
+            const ctx = document.getElementById('allocationChart').getContext('2d');
+            if (allocationChart) allocationChart.destroy();
+            allocationChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Кэш (₽)', 'Акции', 'Облигации'],
+                    datasets: [{
+                        data: [state.balance, stocksSum, bondsSum],
+                        backgroundColor: ['#10b981', '#6366f1', '#f59e0b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12 } }
+                    }
+                }
+            });
+        }
+
+        function renderTransactions() {
+            const tbody = document.getElementById('txTable');
+            if (state.transactions.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-500">Операций пока нет</td></tr>`;
+                return;
+            }
+            const labels = { BUY: 'Покупка', SELL: 'Продажа', DEPOSIT: 'Пополнение' };
+            const colors = { BUY: 'text-indigo-400', SELL: 'text-rose-400', DEPOSIT: 'text-emerald-400' };
+            tbody.innerHTML = state.transactions.map(t => `
+                <tr>
+                    <td class="py-2.5 text-slate-400">${t.created_at}</td>
+                    <td class="py-2.5 font-medium ${colors[t.action]}">${labels[t.action]}</td>
+                    <td class="py-2.5">${t.ticker || '—'}</td>
+                    <td class="py-2.5 text-right">${t.quantity ?? '—'}</td>
+                    <td class="py-2.5 text-right">${t.price ? fmt(t.price) : '—'}</td>
+                    <td class="py-2.5 text-right font-semibold">${fmt(t.total)}</td>
+                </tr>
+            `).join('');
+        }
+
+        async function executeTrade(action) {
+            const qty = parseInt(document.getElementById('tradeQty').value);
+            const res = await fetch('/api/trade', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ asset_id: selectedAssetId, action, quantity: qty })
+            });
+            const data = await res.json();
+            if (!res.ok) return showToast(data.error, true);
+            showToast(action === 'buy' ? 'Бумаги куплены!' : 'Бумаги проданы!');
+            loadState();
+        }
+
+        async function tickMarket() {
+            await fetch('/api/market/tick', { method: 'POST' });
+            showToast('Котировки обновлены');
+            loadState();
+        }
+
+        function openDepositModal() { document.getElementById('depositModal').classList.remove('hidden'); }
+        function closeDepositModal() { document.getElementById('depositModal').classList.add('hidden'); }
+
+        async function submitDeposit() {
+            const amount = parseFloat(document.getElementById('depositAmount').value);
+            const res = await fetch('/api/deposit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amount })
+            });
+            const data = await res.json();
+            if (!res.ok) return showToast(data.error, true);
+            closeDepositModal();
+            showToast('Счёт пополнен!');
+            loadState();
+        }
+
+        async function activateSberMod() {
+            const res = await fetch('/api/cheat/sber', { method: 'POST' });
+            if (!res.ok) return showToast('Не вышло захватить Сбер', true);
+            showToast('Поздравляю, теперь ты владеешь 99% Сбера 👑');
+            loadState();
+        }
+
+
+        loadState();
+    </script>
+</body>
+</html>
